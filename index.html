@@ -1,0 +1,516 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>鄂维南院士关系网络图</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:#060d1f; overflow:hidden; font-family:'PingFang SC','Helvetica Neue','Microsoft YaHei',sans-serif; user-select:none; }
+canvas { display:block; cursor:grab; }
+canvas.grabbing { cursor:grabbing; }
+#tooltip {
+  position:fixed; background:rgba(6,16,40,0.96); border:1px solid #2a5a9a;
+  border-radius:10px; padding:12px 16px; color:#cde; font-size:12px;
+  max-width:270px; pointer-events:none; display:none; z-index:100;
+  line-height:1.75; box-shadow:0 4px 28px rgba(0,60,200,0.45);
+}
+#tooltip h3 { color:#7ac4ff; font-size:13.5px; margin-bottom:5px; border-bottom:1px solid #1a3a6a; padding-bottom:4px; }
+#tooltip .desc { color:#a8c4de; white-space:pre-line; font-size:11.5px; margin:5px 0 8px; }
+#tooltip .tag { display:inline-block; background:rgba(40,100,200,0.28); border:1px solid #2a5a9a; border-radius:3px; padding:0 5px; font-size:10px; margin:2px 2px 0 0; color:#8cc8ff; }
+#header {
+  position:fixed; top:0; left:0; right:0; height:62px;
+  background:linear-gradient(180deg,rgba(6,14,32,0.98) 0%,transparent 100%);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none;
+}
+#title { color:#7ac4ff; font-size:20px; font-weight:700; letter-spacing:3px; text-shadow:0 0 18px rgba(100,180,255,0.5); }
+#subtitle { color:#4a7a9a; font-size:11px; margin-top:3px; letter-spacing:1.5px; }
+#legend {
+  position:fixed; top:78px; left:15px; background:rgba(6,14,32,0.92);
+  border:1px solid #1e3a6a; border-radius:10px; padding:11px 14px; color:#99aabb; font-size:10.5px;
+}
+#legend h3 { color:#6ab3f3; font-size:11px; margin-bottom:7px; letter-spacing:1px; }
+.li { display:flex; align-items:center; margin:4px 0; }
+.dot { width:9px; height:9px; border-radius:50%; margin-right:7px; flex-shrink:0; }
+.sep { height:1px; background:#1e3a6a; margin:5px 0; }
+#hint { position:fixed; bottom:13px; right:15px; color:#3a5a7a; font-size:10px; text-align:right; line-height:1.9; }
+#stats { position:fixed; bottom:13px; left:15px; color:#3a6080; font-size:10px; }
+#stats b { color:#5a9acc; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="tooltip"></div>
+<div id="header">
+  <div id="title">鄂维南院士关系网络图</div>
+  <div id="subtitle">ICIAM麦克斯韦奖得主 · 中科院院士 · AI for Science倡导者 · 计算数学领军者</div>
+</div>
+<div id="legend">
+  <h3>节点类型</h3>
+  <div class="li"><div class="dot" style="background:#ff6b35"></div>核心人物</div>
+  <div class="li"><div class="dot" style="background:#4a9eff"></div>求学机构</div>
+  <div class="li"><div class="dot" style="background:#2a6abf"></div>任职机构</div>
+  <div class="li"><div class="dot" style="background:#00c896"></div>创立机构/项目</div>
+  <div class="li"><div class="dot" style="background:#c77dff"></div>师承学生</div>
+  <div class="li"><div class="dot" style="background:#06d6a0"></div>学术合作者</div>
+  <div class="li"><div class="dot" style="background:#ffd166"></div>奖项荣誉</div>
+  <div class="li"><div class="dot" style="background:#ef476f"></div>孵化企业</div>
+  <div class="li"><div class="dot" style="background:#8ecae6"></div>研究方向</div>
+  <div class="li"><div class="dot" style="background:#f77f00"></div>重大倡议</div>
+  <div class="sep"></div>
+  <h3 style="margin-bottom:6px">关系类型</h3>
+  <div class="li"><div style="width:18px;height:2px;background:#4a9eff;margin-right:7px"></div>求学/任职</div>
+  <div class="li"><div style="width:18px;height:2px;background:#00c896;margin-right:7px"></div>创立</div>
+  <div class="li"><div style="width:18px;height:2px;background:#c77dff;margin-right:7px"></div>师承</div>
+  <div class="li"><div style="width:18px;height:2px;background:#ef476f;margin-right:7px"></div>商业</div>
+  <div class="li"><div style="width:18px;height:2px;background:#06d6a0;margin-right:7px"></div>合作</div>
+  <div class="li"><div style="width:18px;height:2px;background:#ffd166;margin-right:7px"></div>荣誉</div>
+  <div class="li"><div style="width:18px;height:2px;background:#4a7aaa;border-top:1px dashed #4a7aaa;margin-right:7px"></div>隶属/研究</div>
+</div>
+<div id="hint">滚轮缩放 · 拖拽平移<br>点击节点 → 高亮关联<br>再次点击 → 取消</div>
+<div id="stats">节点 <b id="nc">—</b> &nbsp;|&nbsp; 关系 <b id="lc">—</b></div>
+<script>
+// ─────────────────────── DATA ────────────────────────────────────────────────
+const GC = {
+  core:'#ff6b35', edu:'#4a9eff', career:'#2a6abf', founded:'#00c896',
+  student:'#c77dff', collab:'#06d6a0', award:'#ffd166', biz:'#ef476f',
+  research:'#8ecae6', initiative:'#f77f00'
+};
+const LC = {
+  '求学':'#4a9eff','工作':'#2a6abf','创立':'#00c896','师承':'#c77dff',
+  '商业':'#ef476f','合作':'#06d6a0','荣誉':'#ffd166','研究':'#8ecae6','隶属':'#2a4a7a'
+};
+const LD = {'隶属':true,'研究':true};  // dashed link types
+const N = [
+  // 核心人物
+  {id:'e',  lbl:'鄂维南',      g:'core',    r:34,
+   desc:'1963年生于江苏靖江，中国科学院院士\n2020年全职回国，现任北京大学讲席教授\n计算数学、AI for Science领域领军学者\n首位获得ICIAM麦克斯韦奖的中国人',
+   tags:['中科院院士','全职归国','麦克斯韦奖']},
+  // 求学机构
+  {id:'ustc_edu', lbl:'中国科学技术大学', g:'edu', r:16,
+   desc:'本科：数学系学士（1978-1982）\n鄂维南的本科母校，奠定数学基础', tags:['本科','数学']},
+  {id:'cas_cc', lbl:['中科院','计算中心'], g:'edu', r:14,
+   desc:'硕士：计算数学硕士（1982-1985）\n导师：黄鸿慈先生', tags:['硕士','计算数学']},
+  {id:'ucla', lbl:['加州大学','洛杉矶分校'], g:'edu', r:16,
+   desc:'博士：应用数学博士（1985-1989）\n导师：Bjorn Engquist教授', tags:['博士','应用数学']},
+  // 工作机构
+  {id:'princeton', lbl:'普林斯顿大学', g:'career', r:20,
+   desc:'任教：1999-2020年，长达21年\n数学系和应用数学及计算数学研究所教授', tags:['任职21年','讲席教授']},
+  {id:'pku', lbl:'北京大学', g:'career', r:26,
+   desc:'2020年全职回国，现任数学科学学院讲席教授\n曾任元培学院院长（2014-2018）', tags:['全职归国','现任']},
+  {id:'bdri', lbl:['北京大数据','研究院'], g:'career', r:16,
+   desc:'2015年出任首任院长', tags:['院长']},
+  {id:'ustc_bigdata', lbl:['中科大大数据','学院'], g:'career', r:15,
+   desc:'2018年出任首任院长', tags:['院长']},
+  {id:'wuhan_inst', lbl:['武汉数学与','智能研究院'], g:'career', r:14,
+   desc:'现任学术委员会主任', tags:['学术委员会']},
+  {id:'iapcm', lbl:['北京应用物理与','计算数学研究所'], g:'career', r:16,
+   desc:'王涵现任该所研究员、博士生导师', tags:['任职']},
+  // 创立机构/项目
+  {id:'aisi', lbl:['北京科学','智能研究院'], g:'founded', r:20,
+   desc:'鄂维南推动成立，聚焦AI for Science研究\n张林峰任理事长，孙伟杰任理事', tags:['AI for Science','科研机构']},
+  {id:'deepmodeling', lbl:'DeepModeling社区', g:'founded', r:18,
+   desc:'全球最大的AI for Science开源社区\n张林峰、王涵共同推动成立', tags:['开源','AI for Science']},
+  {id:'bohr', lbl:['玻尔科研','空间站'], g:'founded', r:17,
+   desc:'全球首个全流程AI科研平台\n张林峰主导打造，用户达百万级', tags:['AI科研平台']},
+  // 孵化企业
+  {id:'dpsi', lbl:'深势科技', g:'biz', r:20,
+   desc:'AI for Science领域领军企业\n张林峰任首席科学家，孙伟杰任CEO', tags:['AI for Science','产业化']},
+  // 师承/合作者人物
+  {id:'zhanglf', lbl:'张林峰', g:'student', r:19,
+   desc:'深势科技创始人兼首席科学家\n北大元培本科，普林斯顿博士，师从鄂维南\nDeePMD方法发明者，2020年戈登贝尔奖核心成员',
+   tags:['DeePMD发明者','戈登贝尔奖']},
+  {id:'wangh', lbl:'王涵', g:'collab', r:17,
+   desc:'北京应用物理与计算数学研究所研究员\n深度势能模型核心开发者，DeepModeling联合创始人\n2020年戈登贝尔奖核心成员',
+   tags:['深度势能','戈登贝尔奖']},
+  {id:'sunwj', lbl:'孙伟杰', g:'collab', r:17,
+   desc:'深势科技创始人兼CEO\n北大元培本科，推动AI for Science产业化\n主导Hermite、Piloteye等工业软件产品',
+   tags:['产业化','深势科技']},
+  // 奖项荣誉
+  {id:'maxwell', lbl:['ICIAM','麦克斯韦奖'], g:'award', r:18,
+   desc:'2023年获颁，首位获得该奖项的中国人\n国际应用数学领域最高荣誉之一', tags:['国际大奖','华人第一']},
+  {id:'gordon', lbl:['ACM戈登·','贝尔奖'], g:'award', r:20,
+   desc:'2020年，鄂维南团队凭借深度势能分子动力学方法获奖\n实现上亿原子的第一性原理精度模拟，高性能计算领域最高奖',
+   tags:['最高奖','亿原子模拟']},
+  // 研究方向
+  {id:'comp_math', lbl:'计算数学', g:'research', r:13,
+   desc:'鄂维南的核心研究领域，发展多尺度建模方法', tags:['基础研究']},
+  {id:'app_math', lbl:'应用数学', g:'research', r:13,
+   desc:'将数学方法应用于物理、化学、材料等交叉领域', tags:['交叉研究']},
+  {id:'ml', lbl:'机器学习', g:'research', r:13,
+   desc:'将机器学习与传统计算科学结合，发展AI驱动的计算方法', tags:['AI+计算']},
+  {id:'string_method', lbl:'弦方法', g:'research', r:14,
+   desc:'与合作者发展的稀有事件研究方法\n已成为物理、生物、化学领域的重要工具', tags:['稀有事件']},
+  {id:'deepmd', lbl:['深度势能','DeePMD'], g:'research', r:18,
+   desc:'AI驱动的分子动力学方法，兼顾精度与效率\n支撑亿原子级第一性原理模拟', tags:['DeePMD','戈登贝尔奖']},
+  // 重大倡议
+  {id:'ai4s', lbl:'AI for Science', g:'initiative', r:20,
+   desc:'2018年鄂维南首次提出该概念\n倡导利用人工智能解决科学问题，推动科研新范式',
+   tags:['科研新范式','2018提出']},
+];
+const L = [
+  // 鄂维南的求学
+  {s:'e',t:'ustc_edu',  type:'求学',lbl:'本科'},
+  {s:'e',t:'cas_cc',type:'求学',lbl:'硕士'},
+  {s:'e',t:'ucla',  type:'求学',lbl:'博士'},
+  // 鄂维南的工作
+  {s:'e',t:'princeton', type:'工作',lbl:'1999-2020'},
+  {s:'e',t:'pku', type:'工作',lbl:'2020-今'},
+  {s:'e',t:'bdri', type:'工作',lbl:'2015任院长'},
+  {s:'e',t:'ustc_bigdata', type:'工作',lbl:'2018任院长'},
+  {s:'e',t:'wuhan_inst', type:'工作',lbl:'现任主任'},
+  // 鄂维南的创立
+  {s:'e',t:'aisi',type:'创立',lbl:'推动成立'},
+  {s:'e',t:'deepmodeling',type:'创立',lbl:'发起社区'},
+  {s:'e',t:'bohr',type:'创立',lbl:'主导建设'},
+  // 师承
+  {s:'e',t:'zhanglf', type:'师承',lbl:'博士生导师'},
+  // 合作
+  {s:'e',t:'wangh', type:'合作',lbl:'深度势能团队'},
+  {s:'e',t:'sunwj', type:'合作',lbl:'产业化合作'},
+  {s:'zhanglf',t:'wangh', type:'合作',lbl:'DeepModeling'},
+  {s:'zhanglf',t:'sunwj', type:'商业',lbl:'联合创业'},
+  // 机构与人物的工作
+  {s:'wangh',t:'iapcm', type:'工作',lbl:'现任'},
+  {s:'aisi',t:'zhanglf', type:'工作',lbl:'理事长'},
+  {s:'aisi',t:'sunwj', type:'工作',lbl:'理事'},
+  // 创立项目与人物
+  {s:'zhanglf',t:'deepmodeling', type:'创立',lbl:'联合发起'},
+  {s:'wangh',t:'deepmodeling', type:'创立',lbl:'联合发起'},
+  {s:'zhanglf',t:'bohr', type:'创立',lbl:'主导打造'},
+  // 企业与人物
+  {s:'zhanglf',t:'dpsi', type:'商业',lbl:'首席科学家'},
+  {s:'sunwj',t:'dpsi', type:'商业',lbl:'CEO'},
+  // 荣誉
+  {s:'e',t:'maxwell',    type:'荣誉',lbl:'2023获奖'},
+  {s:'e',t:'gordon',     type:'荣誉',lbl:'团队获奖'},
+  {s:'zhanglf',t:'gordon',type:'荣誉',lbl:'核心成员'},
+  {s:'wangh',t:'gordon',  type:'荣誉',lbl:'核心成员'},
+  // 研究
+  {s:'e',t:'comp_math',type:'研究',lbl:'主研'},
+  {s:'e',t:'app_math',    type:'研究',lbl:'主研'},
+  {s:'e',t:'ml',    type:'研究',lbl:'主研'},
+  {s:'e',t:'string_method',type:'研究',lbl:'发展方法'},
+  {s:'e',t:'deepmd', type:'研究',lbl:'团队成果'},
+  {s:'e',t:'ai4s', type:'创立',lbl:'首次提出'},
+  {s:'deepmd',t:'gordon', type:'研究',lbl:'获奖成果'},
+];
+// ─────────────────────── CANVAS SETUP ────────────────────────────────────────
+const cv = document.getElementById('c');
+const cx = cv.getContext('2d');
+const dpr = window.devicePixelRatio || 1;
+function setSize() {
+  cv.width  = window.innerWidth  * dpr;
+  cv.height = window.innerHeight * dpr;
+  cv.style.width  = window.innerWidth  + 'px';
+  cv.style.height = window.innerHeight + 'px';
+}
+setSize();
+window.addEventListener('resize', setSize);
+const W = () => window.innerWidth;
+const H = () => window.innerHeight;
+// ─────────────────────── INIT NODE POSITIONS ─────────────────────────────────
+// Group starting positions (relative to center, -1..1 of screen)
+const GP = {
+  core:[0,0], edu:[-0.36,-0.08], career:[0.02,-0.34], founded:[0.18,0.08],
+  student:[0.38,0.06], collab:[0.04,0.36], award:[-0.22,0.3],
+  research:[-0.36,0.22], biz:[0.38,-0.2], initiative:[0.12,0.42],
+};
+const gcnt = {}, gidx = {};
+N.forEach(n => { gcnt[n.g] = (gcnt[n.g]||0)+1; });
+N.forEach(n => {
+  const gp = GP[n.g]||[0,0];
+  gidx[n.g] = (gidx[n.g]||0)+1;
+  const idx = gidx[n.g], cnt = gcnt[n.g];
+  const spread = Math.min(cnt*38, 150);
+  const angle  = (idx/cnt) * Math.PI*2;
+  n.x  = W()/2 + gp[0]*W()*0.4 + Math.cos(angle)*spread*0.5 + (Math.random()-0.5)*20;
+  n.y  = H()/2 + gp[1]*H()*0.4 + Math.sin(angle)*spread*0.5 + (Math.random()-0.5)*20;
+  n.vx = 0; n.vy = 0; n.dragging = false;
+});
+// resolve links
+const NM = new Map(N.map(n=>[n.id,n]));
+const links = L.map(l=>({src:NM.get(l.s), tgt:NM.get(l.t), type:l.type, lbl:l.lbl}))
+               .filter(l=>l.src&&l.tgt);
+document.getElementById('nc').textContent = N.length;
+document.getElementById('lc').textContent = links.length;
+// ─────────────────────── FORCE SIMULATION ────────────────────────────────────
+const LDIST = {'求学':130,'工作':140,'创立':118,'师承':130,'商业':105,
+               '合作':165,'荣誉':105,'研究':108,'隶属':82};
+let alpha = 1.0;
+function tick() {
+  if (alpha < 0.002) return;
+  alpha *= 0.975;
+  // Repulsion O(n²)
+  for (let i = 0; i < N.length; i++) {
+    const a = N[i];
+    for (let j = i+1; j < N.length; j++) {
+      const b = N[j];
+      const dx = b.x-a.x, dy = b.y-a.y;
+      const d2 = dx*dx + dy*dy + 1;
+      const d  = Math.sqrt(d2);
+      const str = (a.g==='core'||b.g==='core') ? 20000 : 5500;
+      const f = str / d2;
+      const fx = f*dx/d, fy = f*dy/d;
+      a.vx -= fx; a.vy -= fy;
+      b.vx += fx; b.vy += fy;
+    }
+  }
+  // Spring
+  links.forEach(l => {
+    const dx = l.tgt.x-l.src.x, dy = l.tgt.y-l.src.y;
+    const d  = Math.sqrt(dx*dx+dy*dy)||0.1;
+    const rest = LDIST[l.type]||140;
+    const f  = (d-rest)*0.1;
+    const fx = f*dx/d, fy = f*dy/d;
+    l.src.vx += fx; l.src.vy += fy;
+    l.tgt.vx -= fx; l.tgt.vy -= fy;
+  });
+  // Gravity to center
+  N.forEach(n => {
+    n.vx += (W()/2 - n.x) * 0.008;
+    n.vy += (H()/2 - n.y) * 0.008;
+  });
+  // Integrate
+  N.forEach(n => {
+    if (n.dragging) return;
+    n.vx *= 0.78; n.vy *= 0.78;
+    n.x  += n.vx * alpha;
+    n.y  += n.vy * alpha;
+  });
+}
+// ─────────────────────── TRANSFORM ───────────────────────────────────────────
+let tx=0, ty=0, sc=1;
+function toScreen(wx,wy){ return [wx*sc+tx, wy*sc+ty]; }
+function toWorld(sx,sy){ return [(sx-tx)/sc, (sy-ty)/sc]; }
+// ─────────────────────── HIT TEST ────────────────────────────────────────────
+function nodeAt(sx,sy) {
+  const [wx,wy]=toWorld(sx,sy);
+  for (let i=N.length-1;i>=0;i--) {
+    const n=N[i], dx=n.x-wx, dy=n.y-wy;
+    if (dx*dx+dy*dy<n.r*n.r) return n;
+  }
+  return null;
+}
+// ─────────────────────── CONNECTED SET ───────────────────────────────────────
+function connected(node) {
+  const ids=new Set([node.id]);
+  links.forEach(l=>{
+    if(l.src.id===node.id) ids.add(l.tgt.id);
+    if(l.tgt.id===node.id) ids.add(l.src.id);
+  });
+  return ids;
+}
+// ─────────────────────── COLOR HELPERS ───────────────────────────────────────
+function rgba(hex,a){
+  const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+function lighter(hex,n=60){
+  return '#'+[1,3,5].map(i=>Math.min(255,parseInt(hex.slice(i,i+2),16)+n)
+    .toString(16).padStart(2,'0')).join('');
+}
+// ─────────────────────── DRAW ────────────────────────────────────────────────
+let hovNode=null, selNode=null;
+function draw() {
+  cx.setTransform(dpr,0,0,dpr,0,0);
+  cx.clearRect(0,0,W(),H());
+  const conn = selNode ? connected(selNode) : null;
+  // Draw links
+  links.forEach(l => {
+    const [x1,y1] = toScreen(l.src.x, l.src.y);
+    const [x2,y2] = toScreen(l.tgt.x, l.tgt.y);
+    const col = LC[l.type]||'#4a6a9a';
+    let op = 0.55;
+    if (conn) op = (conn.has(l.src.id)&&conn.has(l.tgt.id)) ? 0.85 : 0.06;
+    const dx=x2-x1, dy=y2-y1, dist=Math.sqrt(dx*dx+dy*dy)||0.1;
+    const ex=x2-(l.tgt.r*sc+9)*dx/dist;
+    const ey=y2-(l.tgt.r*sc+9)*dy/dist;
+    cx.save();
+    cx.globalAlpha = op;
+    if(LD[l.type]) cx.setLineDash([4,3]); else cx.setLineDash([]);
+    cx.beginPath(); cx.moveTo(x1,y1); cx.lineTo(ex,ey);
+    cx.strokeStyle=col; cx.lineWidth=1.5; cx.stroke();
+    // arrowhead
+    const ang=Math.atan2(ey-y1,ex-x1);
+    cx.setLineDash([]);
+    cx.beginPath();
+    cx.moveTo(ex,ey);
+    cx.lineTo(ex-8*Math.cos(ang-0.38), ey-8*Math.sin(ang-0.38));
+    cx.lineTo(ex-8*Math.cos(ang+0.38), ey-8*Math.sin(ang+0.38));
+    cx.closePath(); cx.fillStyle=col; cx.fill();
+    // link label
+    if(l.lbl && op>0.2) {
+      const fs = Math.max(8, 9*Math.min(sc,1.4));
+      cx.font=`${fs}px 'PingFang SC','Microsoft YaHei',sans-serif`;
+      cx.fillStyle='#7a9abd'; cx.textAlign='center'; cx.textBaseline='middle';
+      cx.fillText(l.lbl, (x1+x2)/2, (y1+y2)/2-4);
+    }
+    cx.restore();
+  });
+  // Draw nodes
+  N.forEach(n => {
+    const [sx,sy]=toScreen(n.x,n.y);
+    const sr=n.r*sc;
+    const col=GC[n.g]||'#4a6a9a';
+    let op=1;
+    if(conn&&!conn.has(n.id)) op=0.12;
+    cx.save();
+    cx.globalAlpha=op;
+    // pulsing ring for core
+    if(n.g==='core') {
+      cx.beginPath(); cx.arc(sx,sy,sr+11,0,Math.PI*2);
+      cx.strokeStyle=rgba('#ff6b35',0.22); cx.lineWidth=1.5;
+      cx.setLineDash([5,4]); cx.stroke(); cx.setLineDash([]);
+    }
+    // glow halo for hovered/selected
+    if(n===hovNode || n===selNode) {
+      const grd=cx.createRadialGradient(sx,sy,sr*0.4,sx,sy,sr+10);
+      grd.addColorStop(0,rgba(col,0.35));
+      grd.addColorStop(1,rgba(col,0));
+      cx.beginPath(); cx.arc(sx,sy,sr+10,0,Math.PI*2);
+      cx.fillStyle=grd; cx.fill();
+    }
+    // main circle
+    cx.beginPath(); cx.arc(sx,sy,sr,0,Math.PI*2);
+    cx.fillStyle=rgba(col, n.g==='core'?1:0.82); cx.fill();
+    cx.strokeStyle=lighter(col,55); cx.lineWidth=n.g==='core'?2.5:1.5; cx.stroke();
+    // label
+    const lines=Array.isArray(n.lbl)?n.lbl:[n.lbl];
+    const fs = Math.max(8, Math.min(13, n.r*0.44))*Math.max(0.65,sc);
+    cx.font=(n.g==='core'?'bold ':'')+`${fs}px 'PingFang SC','Microsoft YaHei',sans-serif`;
+    cx.textAlign='center'; cx.textBaseline='middle';
+    if(n.g==='core') {
+      // label inside circle
+      cx.fillStyle='#fff';
+      const lh=fs*1.35;
+      lines.forEach((ln,i)=>{
+        cx.fillText(ln, sx, sy+(i-(lines.length-1)/2)*lh);
+      });
+    } else {
+      // label below circle
+      cx.fillStyle='#d4e8f8';
+      const lh=Math.max(10,fs*1.25);
+      const by=sy+sr+3;
+      lines.forEach((ln,i)=>{ cx.fillText(ln, sx, by+i*lh+lh*0.5); });
+    }
+    cx.restore();
+  });
+}
+// ─────────────────────── LOOP ─────────────────────────────────────────────────
+(function loop(){ tick(); draw(); requestAnimationFrame(loop); })();
+// ─────────────────────── TOOLTIP ─────────────────────────────────────────────
+const tip = document.getElementById('tooltip');
+function showTip(n,e) {
+  const lbl=Array.isArray(n.lbl)?n.lbl.join(' '):n.lbl;
+  tip.innerHTML=`<h3>${lbl}</h3><div class="desc">${n.desc}</div>${n.tags.map(t=>`<span class="tag">${t}</span>`).join('')}`;
+  tip.style.display='block';
+  let lx=e.clientX+15, ly=e.clientY-10;
+  if(lx+290>W()) lx=e.clientX-295;
+  if(ly+220>H()) ly=e.clientY-220;
+  tip.style.left=lx+'px'; tip.style.top=ly+'px';
+}
+function hideTip(){ tip.style.display='none'; }
+// ─────────────────────── MOUSE EVENTS ────────────────────────────────────────
+let panning=false, panOrig=null, dragN=null, moveDistSq=0, mdPos=null;
+function getXY(e){
+  const r=cv.getBoundingClientRect();
+  return [e.clientX-r.left, e.clientY-r.top];
+}
+cv.addEventListener('mousemove', e=>{
+  const [sx,sy]=getXY(e);
+  if(mdPos) moveDistSq=(sx-mdPos[0])**2+(sy-mdPos[1])**2;
+  if(dragN) {
+    const [wx,wy]=toWorld(sx,sy);
+    dragN.x=wx; dragN.y=wy; dragN.vx=0; dragN.vy=0;
+    alpha=Math.max(alpha,0.2);
+    return;
+  }
+  if(panning){ tx=sx-panOrig[0]; ty=sy-panOrig[1]; return; }
+  const n=nodeAt(sx,sy);
+  hovNode=n;
+  cv.style.cursor=n?'pointer':'grab';
+  if(n) showTip(n,e); else hideTip();
+});
+cv.addEventListener('mousedown', e=>{
+  const [sx,sy]=getXY(e);
+  mdPos=[sx,sy]; moveDistSq=0;
+  const n=nodeAt(sx,sy);
+  if(n){ dragN=n; n.dragging=true; }
+  else { panning=true; panOrig=[sx-tx,sy-ty]; }
+  cv.classList.add('grabbing');
+});
+cv.addEventListener('mouseup', e=>{
+  const [sx,sy]=getXY(e);
+  // Click = mousedown + mouseup with little movement
+  if(moveDistSq<16) {
+    const n=nodeAt(sx,sy);
+    selNode = n ? (selNode===n?null:n) : null;
+  }
+  if(dragN){ dragN.dragging=false; dragN=null; }
+  panning=false; mdPos=null;
+  cv.classList.remove('grabbing');
+  cv.style.cursor='grab';
+});
+cv.addEventListener('mouseleave',()=>{ panning=false; if(dragN){dragN.dragging=false;dragN=null;} hideTip(); cv.classList.remove('grabbing'); });
+cv.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const [sx,sy]=getXY(e);
+  const factor = e.deltaY<0 ? 1.12 : 0.89;
+  const nsc = Math.max(0.18, Math.min(4.5, sc*factor));
+  tx = sx - (sx-tx)*(nsc/sc);
+  ty = sy - (sy-ty)*(nsc/sc);
+  sc = nsc;
+},{passive:false});
+// Touch support
+let t0=null;
+cv.addEventListener('touchstart',e=>{
+  e.preventDefault();
+  const t=e.touches[0]; const r=cv.getBoundingClientRect();
+  const sx=t.clientX-r.left, sy=t.clientY-r.top;
+  const n=nodeAt(sx,sy);
+  if(n){ dragN=n; n.dragging=true; }
+  else { panning=true; panOrig=[sx-tx,sy-ty]; t0=[sx,sy]; }
+},{passive:false});
+cv.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const t=e.touches[0]; const r=cv.getBoundingClientRect();
+  const sx=t.clientX-r.left, sy=t.clientY-r.top;
+  if(dragN){ const[wx,wy]=toWorld(sx,sy); dragN.x=wx; dragN.y=wy; alpha=Math.max(alpha,0.2); }
+  else if(panning){ tx=sx-panOrig[0]; ty=sy-panOrig[1]; }
+},{passive:false});
+cv.addEventListener('touchend',e=>{
+  if(dragN){ dragN.dragging=false; dragN=null; }
+  panning=false;
+  // Tap = touch with no move
+  if(t0&&e.changedTouches.length){
+    const t=e.changedTouches[0]; const r=cv.getBoundingClientRect();
+    const sx=t.clientX-r.left, sy=t.clientY-r.top;
+    if((sx-t0[0])**2+(sy-t0[1])**2<25){
+      const n=nodeAt(sx,sy);
+      selNode=n?(selNode===n?null:n):null;
+    }
+  }
+  t0=null;
+});
+// Pinch zoom
+let lastDist=null;
+cv.addEventListener('touchmove',e=>{
+  if(e.touches.length===2){
+    const r=cv.getBoundingClientRect();
+    const t0=e.touches[0], t1=e.touches[1];
+    const d=Math.hypot(t1.clientX-t0.clientX, t1.clientY-t0.clientY);
+    if(lastDist){
+      const factor=d/lastDist;
+      const mx=(t0.clientX+t1.clientX)/2-r.left;
+      const my=(t0.clientY+t1.clientY)/2-r.top;
+      const nsc=Math.max(0.18,Math.min(4.5,sc*factor));
+      tx=mx-(mx-tx)*(nsc/sc); ty=my-(my-ty)*(nsc/sc); sc=nsc;
+    }
+    lastDist=d;
+  } else { lastDist=null; }
+},{passive:false});
+cv.addEventListener('touchend',()=>{ lastDist=null; });
+</script>
+</body>
+</html>
